@@ -14,6 +14,11 @@ const FORBIDDEN_WORDS := ["Global", "Settings", "SettingsAccess", "NetworkAccess
 const FORBIDDEN_PATHS := ["res://Core", "res://Entities", "res://scenes", "res://UI", "res://tests"]
 
 
+## One assertion per rule: the message lists up to 20 violations ("path:line: reason").
+func _assert_none(violations: Array, rule: String) -> void:
+	assert_true(violations.is_empty(), "%s: %d violation(s): %s" % [rule, violations.size(), "; ".join(PackedStringArray(violations.slice(0, 20)))])
+
+
 ## Every .gd and .tscn under dir, recursively (dot-prefixed entries skipped).
 func _addon_files(dir_path: String) -> Array[String]:
 	var out: Array[String] = []
@@ -60,36 +65,60 @@ func test_autoload_script_hooks() -> void:
 func test_voice_isolation_rules() -> void:
 	var re_auto := RegEx.create_from_string("(?<![A-Za-z0-9_])(Settings|Global|ProximityVoice|SessionNetwork)\\.")
 	var steam := RegEx.create_from_string("(?<![A-Za-z0-9_\"'])Steam\\.[A-Za-z_]")
+	var empty_bad: Array = []
+	var auto_bad: Array = []
+	var steam_bad: Array = []
+	var peer_bad: Array = []
+	var ui_bad: Array = []
+	var re_pv := RegEx.create_from_string("(?<![A-Za-z0-9_])ProximityVoice\\.")
 	for path in Src.gd_files(ADDON + "core"):
 		var t := Src.code_only(Src.read(path))
-		assert_false(t.is_empty(), path + " empty")
-		assert_true(re_auto.search(t) == null, path + " must not reference autoloads")
+		if t.is_empty():
+			empty_bad.append(path + ": empty")
+		if re_auto.search(t) != null:
+			auto_bad.append(path + ": references an autoload")
 	for path in Src.gd_files(ADDON):
 		var t := Src.code_only(Src.read(path))
-		assert_true(steam.search(t) == null, path + " must not use the Steam singleton")
-		assert_false(t.contains("Steam" + "MultiplayerPeer"), path + " must not name the Steam peer class")
+		if steam.search(t) != null:
+			steam_bad.append(path + ": uses the Steam singleton")
+		if t.contains("Steam" + "MultiplayerPeer"):
+			peer_bad.append(path + ": names the Steam peer class")
 	for path in Src.gd_files(ADDON + "ui"):
 		var t := Src.code_only(Src.read(path))
-		assert_true(RegEx.create_from_string("(?<![A-Za-z0-9_])ProximityVoice\\.").search(t) == null,
-				path + " must go through ProximityVoiceAccess, never the bare ProximityVoice identifier")
+		if re_pv.search(t) != null:
+			ui_bad.append(path + ": uses the bare ProximityVoice identifier, go through ProximityVoiceAccess")
+	_assert_none(empty_bad, "addon core scripts are readable and non-empty")
+	_assert_none(auto_bad, "addon core scripts do not reference autoloads")
+	_assert_none(steam_bad, "no addon script uses the Steam singleton")
+	_assert_none(peer_bad, "no addon script names the Steam peer class")
+	_assert_none(ui_bad, "addon ui scripts never use the bare ProximityVoice identifier")
 
 
 func test_addon_is_game_clean() -> void:
 	var files := _addon_files(ADDON)
 	assert_true(files.size() >= 10, "addon files found: %d" % files.size())
+	var word_bad: Array = []
+	var path_bad: Array = []
 	for path in files:
 		var raw := Src.read(path)
 		var t := Src.code_only(raw) if path.ends_with(".gd") else raw
 		for w in FORBIDDEN_WORDS:
 			var re := RegEx.create_from_string("(?<![A-Za-z0-9_])" + w + "(?![A-Za-z0-9_])")
-			assert_true(re.search(t) == null, "%s must not mention %s" % [path, w])
+			if re.search(t) != null:
+				word_bad.append("%s: mentions %s" % [path, w])
 		for p in FORBIDDEN_PATHS:
-			assert_false(t.contains(p), "%s must not reference %s" % [path, p])
+			if t.contains(p):
+				path_bad.append("%s: references %s" % [path, p])
+	_assert_none(word_bad, "addon files mention no game words")
+	_assert_none(path_bad, "addon files reference no game paths")
 
 
 func test_required_files_and_plugin() -> void:
+	var missing: Array = []
 	for f in REQUIRED_FILES:
-		assert_true(FileAccess.file_exists(ADDON + f), "required addon file missing: " + f)
+		if not FileAccess.file_exists(ADDON + f):
+			missing.append(ADDON + f + ": required addon file missing")
+	_assert_none(missing, "all required addon files exist")
 	assert_true(Src.read(ADDON + "LICENSE").contains("MIT License"), "LICENSE is MIT")
 	var cfg := Src.read(ADDON + "plugin.cfg")
 	assert_true(cfg.contains("[plugin]") and cfg.contains("plugin.gd"), "plugin.cfg declares the plugin script")
@@ -107,12 +136,15 @@ func test_required_files_and_plugin() -> void:
 func test_audio_device_calls_only_in_controller() -> void:
 	assert_false(Src.read(CONTROLLER).is_empty(), "device controller missing or empty")
 	var re := RegEx.create_from_string("(?<![A-Za-z0-9_])(input_device|output_device|get_input_device_list|get_output_device_list)(?![A-Za-z0-9_])")
+	var bad: Array = []
 	for path in Src.gd_files(ADDON):
 		if path == CONTROLLER:
 			continue
-		for line in Src.code_only(Src.read(path)).split("\n"):
-			if line.contains("AudioServer") and re.search(line) != null:
-				fail("%s must not touch AudioServer device properties: %s" % [path, line.strip_edges()])
+		var lines := Src.code_only(Src.read(path)).split("\n")
+		for i in lines.size():
+			if lines[i].contains("AudioServer") and re.search(lines[i]) != null:
+				bad.append("%s:%d: touches AudioServer device properties: %s" % [path, i + 1, lines[i].strip_edges()])
+	_assert_none(bad, "only the device controller touches AudioServer device properties")
 
 
 # Calling it next to the mic player restart starts WASAPI capture twice (AUDCLNT_E_ALREADY_INITIALIZED, dead capture).
@@ -128,9 +160,16 @@ func test_controller_verifies_through_is_applied() -> void:
 	assert_false(code.is_empty(), "device controller missing or empty")
 	var re_server := RegEx.create_from_string("(AudioServer\\.(input_device|output_device)\\s*[!=]=)|([!=]=\\s*AudioServer\\.(input_device|output_device))")
 	var re_actual := RegEx.create_from_string("(?<![A-Za-z0-9_])actual\\s*[!=]=\\s*(target|requested)|(target|requested)\\s*[!=]=\\s*actual(?![A-Za-z0-9_])")
-	for line in code.split("\n"):
-		assert_true(re_server.search(line) == null, "compare via ProximityVoiceDeviceMath.is_applied, not AudioServer equality: " + line.strip_edges())
-		assert_true(re_actual.search(line) == null, "compare via ProximityVoiceDeviceMath.is_applied, not raw actual/target equality: " + line.strip_edges())
+	var server_bad: Array = []
+	var actual_bad: Array = []
+	var lines := code.split("\n")
+	for i in lines.size():
+		if re_server.search(lines[i]) != null:
+			server_bad.append("%s:%d: AudioServer equality, use is_applied: %s" % [CONTROLLER, i + 1, lines[i].strip_edges()])
+		if re_actual.search(lines[i]) != null:
+			actual_bad.append("%s:%d: raw actual/target equality, use is_applied: %s" % [CONTROLLER, i + 1, lines[i].strip_edges()])
+	_assert_none(server_bad, "controller never compares AudioServer device properties directly")
+	_assert_none(actual_bad, "controller never compares raw actual/target names")
 	assert_true(code.contains("ProximityVoiceDeviceMath.is_applied("), "controller verifies switches with is_applied")
 	assert_true(code.contains("ProximityVoiceDeviceMath.needs_apply("), "controller decides re-applies with needs_apply")
 	assert_true(RegEx.create_from_string("(?m)^signal\\s+device_applied(\\s*\\(|\\s*$)").search(code) != null, "controller declares signal device_applied")

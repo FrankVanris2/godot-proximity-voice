@@ -32,6 +32,12 @@ func _ready() -> void:
 		camera.position = CAMERA_OFFSET
 		camera.look_at_from_position(CAMERA_OFFSET, Vector3.ZERO)
 		camera.make_current()
+		# The camera sits about 14 m away, beyond the 10 m hearing radius. Without a listener on the avatar,
+		# Godot would hear from the camera and every voice would be cut off. Hear from the avatar's head instead.
+		var listener := AudioListener3D.new()
+		listener.position.y = 1.6
+		add_child(listener)
+		listener.make_current()
 
 
 func _process(delta: float) -> void:

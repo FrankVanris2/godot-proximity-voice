@@ -2,6 +2,11 @@ extends "res://tests/test_harness.gd"
 ## Proximity Voice addon: pure helpers and config. References addon classes only (copyable into the addon repo).
 
 
+## One assertion for a generated-sample check: the message lists up to 20 mismatches.
+func _assert_none(violations: Array, rule: String) -> void:
+	assert_true(violations.is_empty(), "%s: %d mismatch(es): %s" % [rule, violations.size(), "; ".join(PackedStringArray(violations.slice(0, 20)))])
+
+
 func test_codec_constants() -> void:
 	assert_eq(ProximityVoiceCodec.SAMPLE_RATE, 16000, "sample rate")
 	assert_eq(ProximityVoiceCodec.FRAME_SAMPLES, 320, "20 ms at 16 kHz")
@@ -15,8 +20,11 @@ func test_codec_encode_values() -> void:
 			[[0.0, 1.0, -1.0], [0, 32767, -32767], "multiple"]]:
 		var bytes := ProximityVoiceCodec.encode(PackedFloat32Array(c[0]))
 		assert_eq(bytes.size(), c[1].size() * 2, "byte count " + c[2])
+		var bad: Array = []
 		for i in c[1].size():
-			assert_eq(bytes.decode_s16(i * 2), c[1][i], "sample %d %s" % [i, c[2]])
+			if bytes.decode_s16(i * 2) != c[1][i]:
+				bad.append("sample %d: got %d, want %d" % [i, bytes.decode_s16(i * 2), c[1][i]])
+		_assert_none(bad, "encode values " + c[2])
 	assert_eq(ProximityVoiceCodec.encode(PackedFloat32Array()).size(), 0, "empty encodes to empty")
 
 
@@ -31,8 +39,11 @@ func test_codec_decode_and_round_trip() -> void:
 	for c in [[[0.0, 0.25, -0.25, 0.9, -0.9, 1.0, -1.0], "mixed"], [[0.001, -0.001], "tiny"]]:
 		var back := ProximityVoiceCodec.decode(ProximityVoiceCodec.encode(PackedFloat32Array(c[0])))
 		assert_eq(back.size(), c[0].size(), "round trip size " + c[1])
-		for i in c[0].size():
-			assert_near(back[i], c[0][i], 0.0001, "round trip %d %s" % [i, c[1]])
+		var bad: Array = []
+		for i in mini(back.size(), c[0].size()):
+			if absf(back[i] - c[0][i]) > 0.0001:
+				bad.append("sample %d: got %s, want %s" % [i, back[i], c[0][i]])
+		_assert_none(bad, "round trip " + c[1])
 	var clipped := ProximityVoiceCodec.decode(ProximityVoiceCodec.encode(PackedFloat32Array([3.0, -3.0])))
 	assert_near(clipped[0], 1.0, 0.0001, "clipped high")
 	assert_near(clipped[1], -1.0, 0.0001, "clipped low")
@@ -41,8 +52,11 @@ func test_codec_decode_and_round_trip() -> void:
 func test_codec_mono_from_stereo() -> void:
 	var m := ProximityVoiceCodec.mono_from_stereo(PackedVector2Array([Vector2(1, 1), Vector2(1, -1), Vector2(0.5, 0.0), Vector2.ZERO]))
 	assert_eq(m.size(), 4, "one mono sample per stereo frame")
+	var bad: Array = []
 	for c in [[0, 1.0], [1, 0.0], [2, 0.25], [3, 0.0]]:
-		assert_near(m[c[0]], c[1], 0.0001, "mono average %d" % c[0])
+		if m.size() <= c[0] or absf(m[c[0]] - c[1]) > 0.0001:
+			bad.append("frame %d: want %s" % [c[0], c[1]])
+	_assert_none(bad, "mono average of stereo frames")
 	assert_eq(ProximityVoiceCodec.mono_from_stereo(PackedVector2Array()).size(), 0, "empty")
 
 
@@ -298,12 +312,21 @@ func test_device_level_from_rms() -> void:
 			[1.0, 1.0, "at clip"], [1.5, 1.0, "above clip"], [100.0, 1.0, "huge"]]:
 		assert_near(ProximityVoiceDeviceMath.level_from_rms(c[0]), c[1], 0.0001, "level " + c[2])
 	var prev := -1.0
+	var range_bad: Array = []
+	var mono_bad: Array = []
 	for r in [0.0, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 0.7, 1.0]:
 		var lv := ProximityVoiceDeviceMath.level_from_rms(r)
-		assert_true(lv >= 0.0 and lv <= 1.0, "level in 0..1 at rms %s" % r)
-		assert_true(lv >= prev, "monotonic at rms %s" % r)
+		if lv < 0.0 or lv > 1.0:
+			range_bad.append("rms %s: level %s outside 0..1" % [r, lv])
+		if lv < prev:
+			mono_bad.append("rms %s: level %s below previous %s" % [r, lv, prev])
 		prev = lv
+	_assert_none(range_bad, "level stays in 0..1")
+	_assert_none(mono_bad, "level is monotonic in rms")
+	var mid_bad: Array = []
 	for r in [0.01, 0.03, 0.1, 0.3]:
 		var lv := ProximityVoiceDeviceMath.level_from_rms(r)
-		assert_true(lv > 0.0 and lv < 1.0, "mid rms %s strictly between 0 and 1 (got %s)" % [r, lv])
+		if lv <= 0.0 or lv >= 1.0:
+			mid_bad.append("rms %s: level %s not strictly between 0 and 1" % [r, lv])
+	_assert_none(mid_bad, "mid-range rms reads strictly between 0 and 1")
 	assert_true(ProximityVoiceDeviceMath.level_from_rms(0.1) > ProximityVoiceDeviceMath.level_from_rms(0.01), "louder reads higher")

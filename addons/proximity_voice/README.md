@@ -54,6 +54,7 @@ Call `ProximityVoice.notify_roster_changed()` when your own roster changes; the 
 ## Notes and limitations
 
 - Audio is uncompressed 16 kHz mono 16-bit PCM, about 256 kbps per active speaker. All encoding goes through `ProximityVoiceCodec` and the packet checks in `ProximityVoicePacket` assume PCM16; swapping in a codec such as Opus would start there. It is not implemented in 1.0.
+- Voices are heard from the current `Camera3D` unless an `AudioListener3D` is current. With a third-person or top-down camera that sits more than `hearing_radius` (10 m) from the player, add an `AudioListener3D` to the local avatar and call `make_current()`, or nothing will be heard. The demo does this.
 - All voice goes through the host: the host needs enough upload bandwidth for every listener.
 - No echo cancellation or noise suppression. Use headphones.
 - Voice uses its own RPC channel (1) with `unreliable_ordered`. Keep it free of other traffic.
