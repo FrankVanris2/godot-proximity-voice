@@ -1,0 +1,90 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/proximity_voice/demo/demo.gd" id="1_demo"]
+[ext_resource type="PackedScene" path="res://addons/proximity_voice/ui/proximity_voice_panel.tscn" id="2_panel"]
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(60, 40)
+
+[sub_resource type="BoxMesh" id="BoxMesh_box"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="StandardMaterial3D" id="Material_box_a"]
+albedo_color = Color(0.85, 0.3, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_box_b"]
+albedo_color = Color(0.3, 0.45, 0.85, 1)
+
+[node name="Demo" type="Node3D"]
+script = ExtResource("1_demo")
+
+[node name="Light" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.7071068, 0.7071068, 0, -0.7071068, 0.7071068, 0, 10, 0)
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="BoxA" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 1, -6)
+mesh = SubResource("BoxMesh_box")
+surface_material_override/0 = SubResource("Material_box_a")
+
+[node name="Label" type="Label3D" parent="BoxA"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+billboard = 1
+text = "Box A"
+font_size = 96
+
+[node name="BoxB" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 1, -6)
+mesh = SubResource("BoxMesh_box")
+surface_material_override/0 = SubResource("Material_box_b")
+
+[node name="Label" type="Label3D" parent="BoxB"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+billboard = 1
+text = "Box B"
+font_size = 96
+
+[node name="Avatars" type="Node3D" parent="."]
+
+[node name="Ui" type="CanvasLayer" parent="."]
+
+[node name="Menu" type="HBoxContainer" parent="Ui"]
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 16.0
+offset_bottom = 16.0
+
+[node name="HostButton" type="Button" parent="Ui/Menu"]
+layout_mode = 2
+text = "Host"
+
+[node name="JoinButton" type="Button" parent="Ui/Menu"]
+layout_mode = 2
+text = "Join 127.0.0.1"
+
+[node name="VoiceButton" type="Button" parent="Ui/Menu"]
+layout_mode = 2
+text = "Voice panel"
+
+[node name="StatusLabel" type="Label" parent="Ui"]
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 56.0
+offset_right = 16.0
+offset_bottom = 56.0
+
+[node name="HelpLabel" type="Label" parent="Ui"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -40.0
+offset_right = 16.0
+offset_bottom = -16.0
+grow_vertical = 0
+text = "WASD to move. Hold V to talk (voice activation if no voice_ptt action exists). Walk from Box A to Box B to leave hearing range."
+
+[node name="ProximityVoicePanel" parent="Ui" instance=ExtResource("2_panel")]

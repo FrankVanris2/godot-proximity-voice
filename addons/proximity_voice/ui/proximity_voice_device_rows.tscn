@@ -1,0 +1,75 @@
+[gd_scene format=3 uid="uid://c8audio0rows1"]
+
+[ext_resource type="Script" path="res://addons/proximity_voice/ui/proximity_voice_device_rows.gd" id="1_rows"]
+
+[node name="AudioDeviceRows" type="VBoxContainer"]
+theme_override_constants/separation = 12
+script = ExtResource("1_rows")
+
+[node name="InputRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="InputRow"]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Input device"
+
+[node name="InputOption" type="OptionButton" parent="InputRow"]
+accessibility_name = "Input device"
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+clip_text = true
+
+[node name="OutputRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="OutputRow"]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Output device"
+
+[node name="OutputOption" type="OptionButton" parent="OutputRow"]
+accessibility_name = "Output device"
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+clip_text = true
+
+[node name="LevelRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="LevelRow"]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Input level"
+
+[node name="LevelBar" type="ProgressBar" parent="LevelRow"]
+accessibility_name = "Input level"
+accessibility_description = "Shows how loud the selected microphone is"
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.01
+show_percentage = false
+
+[node name="RefreshButton" type="Button" parent="LevelRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Refresh"
+
+[node name="StatusLabel" type="Label" parent="."]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3

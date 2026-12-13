@@ -1,0 +1,70 @@
+[gd_scene format=3 uid="uid://c7voice0panel1"]
+
+[ext_resource type="Script" path="res://addons/proximity_voice/ui/proximity_voice_panel.gd" id="1_panel"]
+[ext_resource type="PackedScene" path="res://addons/proximity_voice/ui/proximity_voice_device_rows.tscn" id="2_rows"]
+
+[node name="VoicePanel" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_panel")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.75200003)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "Voice"
+horizontal_alignment = 1
+
+[node name="VoiceEnabledCheck" type="CheckBox" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Voice chat"
+
+[node name="AudioDeviceRows" parent="Center/VBox" instance=ExtResource("2_rows")]
+layout_mode = 2
+
+[node name="PeerScroll" type="ScrollContainer" parent="Center/VBox"]
+custom_minimum_size = Vector2(520, 140)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="PeerList" type="VBoxContainer" parent="Center/VBox/PeerScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="EmptyLabel" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "No other players connected."
+horizontal_alignment = 1
+
+[node name="BackButton" type="Button" parent="Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Back"

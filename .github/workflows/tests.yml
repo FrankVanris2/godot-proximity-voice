@@ -1,0 +1,37 @@
+name: Unit Tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.6.2"
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import project
+        run: ./godot --headless --path . --import
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          ./godot --headless --path . --script res://tests/test_runner.gd 2>&1 | tee test-output.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" test-output.log; then
+            echo "::error::A test script failed to load"
+            exit 1
+          fi
+          grep -q "=== TEST SUMMARY:" test-output.log || { echo "::error::Test runner did not finish"; exit 1; }
