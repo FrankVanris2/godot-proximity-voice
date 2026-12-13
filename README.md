@@ -66,6 +66,9 @@ Call `ProximityVoice.notify_roster_changed()` when your own roster changes; the 
 
 Open `demo/demo.tscn` and run it twice (Debug > Customize Run Instances > Enable Multiple Instances, or export). Press Host in one window and Join in the other (ENet, 127.0.0.1). Walk with WASD: voice fades with distance and is cut off beyond 10 m, and the two boxes are far enough apart to leave hearing range. Hold V to talk, or the demo falls back to voice activation when no `voice_ptt` action exists. Use the Voice panel button to mute or change volume. Use headphones when both windows are on one machine.
 
+<img width="1142" height="677" alt="image" src="https://github.com/user-attachments/assets/3371f7cf-7453-496b-8c80-0d47923614a1" />
+
+
 ## License
 
 MIT, see `LICENSE`. Copyright (c) 2026 Frank Vanris.
